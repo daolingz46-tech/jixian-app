@@ -6,13 +6,38 @@ const KEY_SAVED = 'jixian-app-saved'
 const user = () => JSON.parse(localStorage.getItem(KEY_USER) || 'null')
 const saved = () => JSON.parse(localStorage.getItem(KEY_SAVED) || '{}')
 
-let toastTimer
-function toast(msg) {
+let toastTimer, undoAction
+function toast(msg, onUndo) {
   const t = $('#toast')
-  t.textContent = msg
+  undoAction = onUndo
+  if (onUndo) {
+    t.innerHTML = ''
+    const span = document.createElement('span')
+    span.textContent = msg
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = 'toast-undo'
+    btn.textContent = '撤销'
+    btn.onclick = () => {
+      const act = undoAction
+      undoAction = null
+      t.classList.remove('on')
+      act?.()
+    }
+    t.append(span, btn)
+  } else {
+    t.textContent = msg
+  }
   t.classList.add('on')
   clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => t.classList.remove('on'), 1600)
+  toastTimer = setTimeout(() => { t.classList.remove('on'); undoAction = null }, onUndo ? 3600 : 1800)
+}
+
+function pop(el) {
+  if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  el.classList.remove('is-popping')
+  void el.offsetWidth
+  el.classList.add('is-popping')
 }
 
 const NAV_TITLES = { login: '登录', main: '即现' }
@@ -26,23 +51,34 @@ function screen(name) {
   }
   if (name !== 'splash') {
     const sp = document.getElementById('splash')
-    if (sp) sp.remove()
+    if (sp && !sp.classList.contains('leaving')) {
+      sp.classList.add('leaving')
+      setTimeout(() => sp.remove(), 280)
+    }
   }
 }
 
 /* ---------- 启动页 ---------- */
 function splash() {
   screen('splash')
-  let p = 0
+  let p = 0, done = false
   const bar = $('#splash .bar i')
+  const finish = () => {
+    if (done) return
+    done = true
+    clearInterval(tick)
+    user() ? enterApp() : screen('login')
+  }
   const tick = setInterval(() => {
-    p += Math.random() * 22 + 8
+    p += Math.random() * 28 + 18
     bar.style.width = Math.min(100, p) + '%'
     if (p >= 100) {
       clearInterval(tick)
-      setTimeout(() => (user() ? enterApp() : screen('login')), 320)
+      setTimeout(finish, 180)
     }
-  }, 160)
+  }, 90)
+  const sp = $('#splash')
+  if (sp) sp.onclick = finish
 }
 
 /* ---------- 登录 ---------- */
@@ -86,7 +122,25 @@ function guest() {
   enterApp()
 }
 
+let logoutPending = false, logoutTimer
 function logout() {
+  if (!logoutPending) {
+    logoutPending = true
+    const btn = $('#logoutBtn')
+    btn.classList.add('confirming')
+    btn.querySelector('span').textContent = '再点一次确认退出'
+    clearTimeout(logoutTimer)
+    logoutTimer = setTimeout(() => {
+      logoutPending = false
+      btn.classList.remove('confirming')
+      btn.querySelector('span').textContent = ''
+    }, 3000)
+    return
+  }
+  clearTimeout(logoutTimer)
+  logoutPending = false
+  $('#logoutBtn').classList.remove('confirming')
+  $('#logoutBtn').querySelector('span').textContent = ''
   localStorage.removeItem(KEY_USER)
   screen('login')
   $('#phone').value = ''
@@ -140,7 +194,7 @@ function renderGrid() {
       <div class="thumb">
         <img src="${c.cover}" alt="${c.title}" />
         <span class="badge">${mediaLabel[c.media]}</span>
-        <button class="plus ${s[c.id] ? 'on' : ''}" data-save="${c.id}">${s[c.id] ? '★' : '+'}</button>
+        <button class="plus ${s[c.id] ? 'on' : ''}" data-save="${c.id}" aria-label="${s[c.id] ? '取消收藏' : '收藏'}">${s[c.id] ? '★' : '☆'}</button>
       </div>
       <div class="info">
         <h3>${c.title}</h3>
@@ -150,16 +204,49 @@ function renderGrid() {
     </div>`
     )
     .join('')
-  document.querySelectorAll('.card .thumb img').forEach((img, i) => (img.onclick = () => openDetail(list[i].id)))
+  document.querySelectorAll('.card').forEach((card) => (card.onclick = () => openDetail(card.dataset.id)))
   document.querySelectorAll('[data-save]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); toggleSave(b.dataset.save) }))
+}
+
+function syncSaveUI(id) {
+  const s = saved()
+  const on = !!s[id]
+  document.querySelectorAll(`[data-save="${CSS.escape(id)}"]`).forEach((b) => {
+    b.classList.toggle('on', on)
+    b.textContent = on ? '★' : '☆'
+    b.setAttribute('aria-label', on ? '取消收藏' : '收藏')
+    pop(b)
+  })
+  const saveBtn = $('#saveBtn')
+  if (saveBtn && $('#detail').classList.contains('on')) {
+    saveBtn.textContent = on ? '★ 已收藏' : '☆ 收藏'
+    saveBtn.classList.toggle('on', on)
+    pop(saveBtn)
+  }
 }
 
 function toggleSave(id) {
   const s = saved()
-  if (s[id]) { delete s[id]; toast('已取消收藏') } else { s[id] = { note: '', savedAt: new Date().toISOString() }; toast('已收藏') }
-  localStorage.setItem(KEY_SAVED, JSON.stringify(s))
-  renderGrid()
-  renderSaved()
+  if (s[id]) {
+    const prev = s[id]
+    delete s[id]
+    localStorage.setItem(KEY_SAVED, JSON.stringify(s))
+    toast('已取消收藏', () => {
+      const next = saved()
+      next[id] = prev
+      localStorage.setItem(KEY_SAVED, JSON.stringify(next))
+      syncSaveUI(id)
+      if (tab === 'saved') renderSaved()
+      renderProfile()
+    })
+  } else {
+    s[id] = { note: '', savedAt: new Date().toISOString() }
+    localStorage.setItem(KEY_SAVED, JSON.stringify(s))
+    toast('已收藏')
+  }
+  syncSaveUI(id)
+  if (tab === 'saved') renderSaved()
+  renderProfile()
 }
 
 function openDetail(id) {
@@ -186,11 +273,13 @@ function openDetail(id) {
     </div>
     <div class="dactions">
       <button class="btn" id="openPrimary">${c.primary_label || '查看原始链接'}</button>
-      <button class="btn save" id="saveBtn">${s[c.id] ? '★ 已收藏' : '☆ 收藏'}</button>
+      <button class="btn save ${s[c.id] ? 'on' : ''}" id="saveBtn">${s[c.id] ? '★ 已收藏' : '☆ 收藏'}</button>
     </div>`
   $('#openPrimary').onclick = () => window.open(c.primary_url || (c.resources || [])[0]?.url || '#', '_blank', 'noopener')
-  $('#saveBtn').onclick = () => { toggleSave(c.id); $('#saveBtn').textContent = saved()[c.id] ? '★ 已收藏' : '☆ 收藏' }
+  $('#saveBtn').onclick = () => toggleSave(c.id)
   $('#detail').classList.add('on')
+  const db = $('#detailBody')
+  if (db) db.scrollTop = 0
   document.getElementById('navTitle').textContent = '案例详情'
 }
 
@@ -198,7 +287,7 @@ function renderSaved() {
   const s = saved()
   const list = CASES.filter((c) => s[c.id])
   if (!list.length) {
-    $('#savedList').innerHTML = `<div class="empty"><div class="sym">☆</div>还没有收藏<br />在发现页点卡片右上角的 +</div>`
+    $('#savedList').innerHTML = `<div class="empty"><div class="sym">☆</div>还没有收藏<br />在发现页点卡片右上角的 ☆</div>`
     return
   }
   $('#savedList').innerHTML = list
@@ -215,8 +304,8 @@ function renderSaved() {
     </div>`
     )
     .join('')
-  document.querySelectorAll('.item img').forEach((img, i) => (img.onclick = () => openDetail(list[i].id)))
-  document.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => toggleSave(b.dataset.rm)))
+  document.querySelectorAll('.item').forEach((item) => (item.onclick = () => openDetail(item.dataset.id)))
+  document.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); toggleSave(b.dataset.rm) }))
 }
 
 function renderProfile() {
@@ -258,6 +347,25 @@ function bindMiniProgram() {
       else if (act === 'fav') toast('已收藏小程序')
       else if (act === 'home') toast('已添加到我的小程序')
     }
+  })
+
+  const sheet = document.getElementById('sheet')
+  let sheetStartY = 0, sheetDrag = false, sheetDy = 0
+  sheet.addEventListener('touchstart', (e) => {
+    sheetStartY = e.touches[0].clientY; sheetDrag = true; sheetDy = 0
+    sheet.style.transition = 'none'
+  }, { passive: true })
+  sheet.addEventListener('touchmove', (e) => {
+    if (!sheetDrag) return
+    sheetDy = Math.max(0, e.touches[0].clientY - sheetStartY)
+    sheet.style.transform = `translateY(${sheetDy}px)`
+  }, { passive: true })
+  sheet.addEventListener('touchend', () => {
+    if (!sheetDrag) return
+    sheetDrag = false
+    sheet.style.transition = ''
+    sheet.style.transform = ''
+    if (sheetDy > 68) closeSheet()
   })
 
   // 下拉刷新：滚动到顶部再向下拖动
@@ -306,7 +414,27 @@ window.addEventListener('DOMContentLoaded', () => {
     $('#detail').classList.remove('on')
     document.getElementById('navTitle').textContent = TAB_TITLES[tab] || '即现'
   }
-  $('#search').oninput = (e) => { keyword = e.target.value; renderGrid() }
+  $('#search').oninput = (e) => {
+    keyword = e.target.value
+    $('#searchClear').hidden = !keyword.length
+    renderGrid()
+  }
+  $('#searchClear').onclick = () => {
+    keyword = ''
+    $('#search').value = ''
+    $('#searchClear').hidden = true
+    $('#search').focus()
+    renderGrid()
+  }
+  $('#ava').onclick = () => switchTab('me')
+  $('#phone').oninput = () => showErr('')
+  $('#code').oninput = () => showErr('')
+  $('#phone').onkeydown = (e) => { if (e.key === 'Enter') sendCode() }
+  $('#code').onkeydown = (e) => { if (e.key === 'Enter') doLogin('phone') }
+  document.querySelectorAll('.legal a').forEach((a) => (a.onclick = (e) => {
+    e.preventDefault()
+    toast('本地演示原型：不上传任何个人信息')
+  }))
   document.querySelectorAll('#tabbar button').forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)))
   $('#logoutBtn').onclick = logout
   bindMiniProgram()
