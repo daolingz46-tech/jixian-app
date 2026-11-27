@@ -1,11 +1,20 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<meta name="theme-color" content="#f7f6f2" />
+<meta name="theme-color" content="#f8f9f6" />
+<script>
+try {
+  var pref = localStorage.getItem('jixian-app-theme') || 'auto';
+  var resolved = pref === 'auto' ? (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light') : pref;
+  document.documentElement.dataset.theme = resolved === 'dark' ? 'dark' : 'light';
+  var m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.content = resolved === 'dark' ? '#141d19' : '#f8f9f6';
+} catch (e) {}
+</script>
 <title>即现 · 来源画廊</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%23c64b28%27/%3E%3Ctext x=%2716%27 y=%2723%27 font-size=%2720%27 text-anchor=%27middle%27 fill=%27white%27%3E%E2%9C%B3%3C/text%3E%3C/svg%3E" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%23265747'/%3E%3Cpath d='M12 23V12h11M28 17v11H17' stroke='%23fff' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3Crect x='17' y='17' width='7' height='7' rx='1.5' fill='%23d1e6a8'/%3E%3C/svg%3E" />
 <link rel="manifest" href="assets/manifest.json" />
 <link rel="stylesheet" href="app.css" />
 </head>
@@ -13,63 +22,68 @@
 <div id="device">
   <div id="notch"></div>
   <div id="statusbar"><span id="clock">9:41</span><span class="right">
-    <svg width="17" height="11" viewBox="0 0 17 11"><path fill="currentColor" d="M8.5 10.5 6 7.2a4.4 4.4 0 0 1 5 0zM3 6.3 1.4 4.5a9.4 9.4 0 0 1 14.2 0L14 6.3a7 7 0 0 0-11 0z"/></svg>
-    <svg width="24" height="11" viewBox="0 0 24 11"><rect x="0" y="1" width="20" height="9" rx="2.5" fill="none" stroke="currentColor" stroke-opacity=".4"/><rect x="1.6" y="2.6" width="15" height="5.8" rx="1.5" fill="currentColor"/><path fill="currentColor" fill-opacity=".4" d="M21.4 3.6v3.8c1-.3 1.6-1 1.6-1.9s-.6-1.6-1.6-1.9z"/></svg>
+    <svg width="17" height="11" viewBox="0 0 17 11" aria-hidden="true"><path fill="currentColor" d="M8.5 10.5 6 7.2a4.4 4.4 0 0 1 5 0zM3 6.3 1.4 4.5a9.4 9.4 0 0 1 14.2 0L14 6.3a7 7 0 0 0-11 0z"/></svg>
+    <svg width="24" height="11" viewBox="0 0 24 11" aria-hidden="true"><rect x="0" y="1" width="20" height="9" rx="2.5" fill="none" stroke="currentColor" stroke-opacity=".4"/><rect x="1.6" y="2.6" width="15" height="5.8" rx="1.5" fill="currentColor"/><path fill="currentColor" fill-opacity=".4" d="M21.4 3.6v3.8c1-.3 1.6-1 1.6-1.9s-.6-1.6-1.6-1.9z"/></svg>
   </span></div>
 
   <!-- 小程序导航栏：标题 + 胶囊按钮 -->
   <header id="navbar" class="hide">
     <div class="nav-title" id="navTitle">即现</div>
-    <div class="nav-capsule" id="navCapsule">
+    <button type="button" class="nav-capsule" id="navCapsule" aria-label="更多操作">
       <span>⋯</span><i></i><span>⊙</span>
-    </div>
+    </button>
   </header>
 
   <!-- 启动页 -->
   <section class="screen on" id="splash">
-    <div class="mark">✳</div>
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 40 40" width="56" height="56"><rect width="40" height="40" rx="11" fill="#265747"/><path d="M12 23V12h11M28 17v11H17" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/><rect x="17" y="17" width="7" height="7" rx="1.5" fill="#d1e6a8"/></svg>
+    </div>
     <h1>即 现</h1>
     <p>JIXIAN · SOURCE GALLERY</p>
     <div class="bar"><i></i></div>
-    <div class="tip">正在加载 17 个有来源的案例…</div>
+    <div class="tip" id="splashTip">正在加载有来源的案例…</div>
   </section>
 
   <!-- 登录页 -->
   <section class="screen" id="login">
-    <div class="brand"><span class="dot">✳</span><b>即现</b></div>
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#265747"/><path d="M12 23V12h11M28 17v11H17" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/><rect x="17" y="17" width="7" height="7" rx="1.5" fill="#d1e6a8"/></svg>
+      <b>即现</b>
+    </div>
     <h2>登录即现</h2>
     <div class="sub">看到喜欢的作品，把它的源头带走</div>
-    <div class="field"><label>手机号</label><div class="row"><input id="phone" type="tel" maxlength="11" placeholder="请输入手机号" /></div></div>
-    <div class="field"><label>验证码</label><div class="row"><input id="code" type="tel" maxlength="4" placeholder="4 位验证码" /><button class="code" id="codeBtn">获取验证码</button></div></div>
-    <div class="err" id="loginErr"></div>
-    <button class="btn" id="loginBtn">登录</button>
-    <button class="ghost btn" id="guestBtn">先看看，不登录</button>
+    <div class="field" id="phoneField"><label for="phone">手机号</label><div class="row"><input id="phone" type="tel" maxlength="11" inputmode="numeric" autocomplete="tel" placeholder="请输入 11 位手机号" /></div></div>
+    <div class="field" id="codeField"><label for="code">验证码</label><div class="row"><input id="code" type="tel" maxlength="4" inputmode="numeric" autocomplete="one-time-code" placeholder="4 位验证码" /><button type="button" class="code" id="codeBtn">获取验证码</button></div></div>
+    <div class="err" id="loginErr" role="alert"></div>
+    <button type="button" class="btn" id="loginBtn">登录</button>
+    <button type="button" class="ghost btn" id="guestBtn">先看看，不登录</button>
     <div class="or">其他方式</div>
-    <button class="wechat" id="wechatBtn">微信一键登录</button>
-    <div class="legal">登录即代表同意<a href="#">《用户协议》</a>与<a href="#">《隐私政策》</a><br />演示登录：任意手机号 + 任意 4 位验证码</div>
+    <button type="button" class="wechat" id="wechatBtn">微信一键登录</button>
+    <div class="legal">登录即代表同意<a href="#">《用户协议》</a>与<a href="#">《隐私政策》</a><br />本地体验模式：任意手机号 + 任意 4 位数字即可登录</div>
   </section>
 
   <!-- 主体 -->
   <section class="screen" id="main">
     <div class="topbar">
       <div class="search-wrap">
-        <input class="search" id="search" type="search" placeholder="搜索作品 / 作者 / 标签" />
-        <button type="button" class="search-clear" id="searchClear" aria-label="清除搜索" hidden>×</button>
+        <input class="search" id="search" type="search" placeholder="搜索作品 / 作者 / 标签" aria-label="搜索作品、作者或标签" />
+        <button type="button" class="search-clear" id="searchClear" aria-label="清除搜索" tabindex="-1">×</button>
       </div>
       <button type="button" class="avatar" id="ava" aria-label="前往我的">即</button>
     </div>
-    <div class="body">
+    <div class="body" id="mainBody">
       <!-- 发现 -->
       <div class="page on" id="page-discover">
         <div class="hero">
           <div class="eyebrow">SOURCE COLLECTION</div>
           <h1>找到好作品，<br /><em>也找到它的源头。</em></h1>
-          <p>独立创作者策展的 AI 提示词画廊。每个案例都带作者、来源、许可与复跑状态。</p>
-          <div class="stats"><span>17 个案例</span><span>图片 · 视频 · 网页</span><span>MIT / CC 标注</span></div>
+          <p>独立策展的 AI 与网页创作画廊，每个案例都附作者、原始文件与许可说明。</p>
+          <div class="stats"><span id="heroCount">— 个案例</span><span>图片 · 视频 · 网页</span><span>来源与许可标注</span></div>
         </div>
-        <div class="tabs" id="tabs"></div>
+        <div class="tabs" id="tabs" role="tablist" aria-label="按媒介筛选"></div>
         <div class="grid" id="grid"></div>
-        <div style="padding:0 18px 26px;font-size:11px;color:var(--muted);text-align:center" id="count"></div>
+        <div class="grid-count" id="count"></div>
       </div>
       <!-- 收藏 -->
       <div class="page" id="page-saved">
@@ -82,50 +96,47 @@
         <div class="profile">
           <div class="pcard"><div class="ava">即</div><div><b id="pname">—</b><span id="pphone">—</span></div></div>
           <div class="prow">
-            <button data-tab="saved">我的收藏<span id="psaved">0 个</span></button>
-            <button data-tab="discover">案例总数<span id="pall">17 个</span></button>
-            <button id="aboutBtn">关于即现<span>v1.0</span></button>
-            <button id="logoutBtn" class="danger">退出登录<span></span></button>
+            <button type="button" data-tab="saved">我的收藏<span id="psaved">0 个</span></button>
+            <button type="button" data-tab="discover">案例总数<span id="pall">— 个</span></button>
+            <button type="button" id="themeBtn">外观主题<span id="themeLabel">跟随系统</span></button>
+            <button type="button" id="aboutBtn">关于即现<span>v1.1</span></button>
+            <button type="button" id="logoutBtn" class="danger">退出登录<span></span></button>
           </div>
         </div>
       </div>
     </div>
-    <nav id="tabbar">
-      <button data-tab="discover" class="on"><i>⌂</i>发现</button>
-      <button data-tab="saved"><i>☆</i>收藏</button>
-      <button data-tab="me"><i>◉</i>我的</button>
+    <nav id="tabbar" aria-label="底部导航">
+      <button type="button" data-tab="discover" class="on"><i>⌂</i>发现</button>
+      <button type="button" data-tab="saved">
+        <i class="tab-bm"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></i>
+        收藏
+      </button>
+      <button type="button" data-tab="me"><i>◉</i>我的</button>
     </nav>
     <!-- 详情页 -->
-    <section class="screen" id="detail">
-      <div class="dhead"><button id="backBtn">←</button><b id="dtitle"></b></div>
+    <section class="screen" id="detail" aria-hidden="true">
+      <div class="dhead"><button type="button" id="backBtn" aria-label="返回">←</button><b id="dtitle"></b></div>
       <div id="detailBody"></div>
     </section>
   </section>
 
   <div id="homebar"><i></i></div>
-  <div id="ptr"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
-  <div id="toast"></div>
+  <div id="ptr" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  <div id="toast" role="status" aria-live="polite"></div>
 
   <!-- 小程序风格操作面板 -->
   <div id="mask"></div>
-  <div id="sheet">
+  <div id="sheet" aria-hidden="true">
     <div class="sheet-group">
-      <div class="sheet-item" data-act="friend">转发给朋友</div>
-      <div class="sheet-item" data-act="moments">分享到朋友圈</div>
-      <div class="sheet-item" data-act="fav">收藏小程序</div>
-      <div class="sheet-item" data-act="home">添加到我的小程序</div>
+      <button type="button" class="sheet-item" data-act="friend">复制链接转发给朋友</button>
+      <button type="button" class="sheet-item" data-act="moments">复制文案分享到朋友圈</button>
+      <button type="button" class="sheet-item" data-act="fav">收藏当前页面</button>
+      <button type="button" class="sheet-item" data-act="home">添加到主屏幕指引</button>
     </div>
-    <div class="sheet-cancel" data-act="cancel">取消</div>
+    <button type="button" class="sheet-cancel" data-act="cancel">取消</button>
   </div>
 </div>
 <script src="data.js"></script>
 <script src="app.js"></script>
-<script>
-  setInterval(() => {
-    const d = new Date()
-    document.getElementById('clock').textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0')
-  }, 1000)
-  document.querySelectorAll('#page-me [data-tab]').forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)))
-</script>
 </body>
 </html>
